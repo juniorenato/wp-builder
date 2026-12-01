@@ -3,6 +3,14 @@
  * so these rules never override core editor or block library styles.
  */
 
+.wpb-block {
+	border-color: var(--wp-components-color-gray-300, #ddd);
+	border-radius: 2px;
+	border-style: solid;
+	border-width: 1px;
+	padding: 0.5rem;
+}
+
 .wpb-block > * + *,
 .wpb-block .wpb-repeater__item > * + *,
 .wpb-block .wpb-repeater > * + * {
