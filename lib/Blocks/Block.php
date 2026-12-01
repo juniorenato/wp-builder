@@ -1568,7 +1568,7 @@ class Block
     public function enqueueEditorStyles(): void
     {
         foreach ($this->styleHandles as $handle) {
-            wp_enqueue_style($handle);
+            //wp_enqueue_style($handle);
         }
     }
 
@@ -1637,6 +1637,15 @@ class Block
 
         $frameStyles[] = 'wpb-block-editor';
         $this->args['style_handles'] = array_values(array_unique($frameStyles));
+
+        $editorFrameStyles = $this->args['editor_style_handles'] ?? [];
+
+        if (is_string($editorFrameStyles)) {
+            $editorFrameStyles = [$editorFrameStyles];
+        }
+
+        $editorFrameStyles[] = 'wpb-block-editor';
+        $this->args['editor_style_handles'] = array_values(array_unique($editorFrameStyles));
 
         if ($this->styleHandles) {
             $this->args['style_handles'] = array_values(array_unique(array_merge(
@@ -1727,7 +1736,7 @@ class Block
             }
 
             if (function_exists('wp_enqueue_style')) {
-                wp_enqueue_style($handle);
+                //wp_enqueue_style($handle);
             }
 
             return;
@@ -2135,10 +2144,6 @@ class Block
         if (self::$editorBlocks === [] || !is_admin()) {
             return;
         }
-
-        self::registerSharedEditorStyle();
-        wp_enqueue_style('wp-components');
-        wp_enqueue_style('wpb-block-editor');
 
         if (self::$editorScriptAdded) {
             return;
