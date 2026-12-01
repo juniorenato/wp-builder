@@ -31,6 +31,10 @@ class FieldValue
         $normalized = [];
 
         foreach ($fields as $field) {
+            if (($field['type'] ?? '') === 'innerBlocks') {
+                continue;
+            }
+
             $name = (string) $field['name'];
             $raw = array_key_exists($name, $value)
                 ? $value[$name]
@@ -111,6 +115,10 @@ class FieldValue
         $properties = [];
 
         foreach ($fields as $field) {
+            if (($field['type'] ?? '') === 'innerBlocks') {
+                continue;
+            }
+
             $properties[(string) $field['name']] = self::restProperty($field);
         }
 
@@ -129,6 +137,10 @@ class FieldValue
         $defaults = [];
 
         foreach ($fields as $field) {
+            if (($field['type'] ?? '') === 'innerBlocks') {
+                continue;
+            }
+
             $name = (string) $field['name'];
             $defaults[$name] = ($field['type'] ?? '') === 'repeater'
                 ? []
