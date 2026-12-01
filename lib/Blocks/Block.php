@@ -17,8 +17,8 @@ use WPB\Notices;
  * Registers a server-rendered Gutenberg block without block.json.
  *
  * Requires WordPress 7.0+ (`supports.autoRegister`). Scalar blocks saved in
- * post content stay PHP-only. Repeaters and post meta storage load one shared
- * editor script.
+ * post content stay PHP-only. Repeaters, inner blocks, and post meta storage
+ * load one shared editor script.
  *
  * @author Renato Rodrigues Jr <juniorenato@msn.com>
  *
@@ -172,6 +172,11 @@ class Block
     public const string INSTANCE_ATTRIBUTE = 'wpbId';
 
     /**
+     * Sentinel field name that marks the inner blocks slot in declaration order.
+     */
+    private const string INNER_BLOCKS_FIELD = '__innerBlocks';
+
+    /**
      * Block type name (`namespace/slug`).
      */
     protected string $name;
@@ -268,6 +273,11 @@ class Block
      * Whether field values are stored in the block comment instead of post meta.
      */
     protected bool $saveAsContent = false;
+
+    /**
+     * Whether the editor canvas includes a nested block area.
+     */
+    protected bool $innerBlocks = false;
 
     /**
      * Root repeaters, keyed by field name.
@@ -392,6 +402,7 @@ class Block
         $this->styleHandles = [];
         $this->args = [];
         $this->saveAsContent = false;
+        $this->innerBlocks = false;
         $this->repeaters = [];
         $this->fieldOrder = [];
         $this->templateSlug = '';
@@ -1049,6 +1060,40 @@ class Block
     }
 
     /**
+     * Enables one nested block area on the editor canvas.
+     *
+     * Inner blocks are stored in `post_content` as children of this block.
+     * Field values stay in post meta or the block comment. The dashed area
+     * appears on the canvas in this call's place among the other fields.
+     * A second call is ignored and reported in the WordPress admin.
+     *
+     * The render callback and theme template receive the inner HTML as
+     * `$content`. The automatic mount point prints that HTML inside the wrapper.
+     *
+     * @return static
+     */
+    public function innerBlocks(): static
+    {
+        if ($this->innerBlocks) {
+            $label = $this->name !== ''
+                ? $this->name
+                : ($this->title !== '' ? $this->title : 'untitled');
+
+            Notices::error(sprintf(
+                'Block "%s" already has innerBlocks(). Only one inner blocks area is allowed per block.',
+                $label
+            ));
+
+            return $this;
+        }
+
+        $this->innerBlocks = true;
+        $this->trackField(self::INNER_BLOCKS_FIELD);
+
+        return $this;
+    }
+
+    /**
      * Opens a repeater.
      *
      * Nested repeaters use {@see Repeater::repeater()}. Call {@see Repeater::end()}
@@ -1143,7 +1188,10 @@ class Block
             ));
         }
 
-        return $this->renderMount($this->propsForReact($values));
+        return $this->renderMount(
+            $this->propsForReact($values),
+            $this->innerBlocks ? $content : ''
+        );
     }
 
     /**
@@ -1373,11 +1421,12 @@ class Block
      * An empty props array is encoded as `{}` so repeater lists inside a
      * non-empty payload stay JSON arrays. `JSON_FORCE_OBJECT` is not used.
      *
-     * @param array<string, mixed> $props Props for `data-wpb-props`.
+     * @param array<string, mixed> $props   Props for `data-wpb-props`.
+     * @param string               $content Inner block HTML.
      *
      * @return string Mount element.
      */
-    private function renderMount(array $props): string
+    private function renderMount(array $props, string $content = ''): string
     {
         if ($props === []) {
             $props = new \stdClass();
@@ -1391,9 +1440,11 @@ class Block
 
         $inner = '';
 
-        if ($this->isBlockRendererRequest()) {
+        if ($this->isBlockRendererRequest() && $content === '') {
             $inner = '<p class="wpb-block-placeholder">' . esc_html($this->title) . '</p>';
         }
+
+        $inner .= $content;
 
         return sprintf(
             '<div %1$s data-wpb-block="%2$s" data-wpb-props="%3$s">%4$s</div>',
@@ -1798,6 +1849,12 @@ class Block
             );
         }
 
+        if ($name === self::INNER_BLOCKS_FIELD) {
+            Notices::error('Field name "__innerBlocks" is reserved for innerBlocks().');
+
+            return false;
+        }
+
         if (in_array($name, self::RESERVED_ATTRIBUTE_NAMES, true)) {
             Notices::error(sprintf(
                 'Attribute name "%s" is reserved by block supports. Reserved names: %s.',
@@ -1923,6 +1980,15 @@ class Block
         $fields = [];
 
         foreach ($this->fieldOrder as $name) {
+            if ($name === self::INNER_BLOCKS_FIELD) {
+                $fields[] = [
+                    'name'  => $name,
+                    'type'  => 'innerBlocks',
+                    'label' => '',
+                ];
+                continue;
+            }
+
             if (isset($this->repeaters[$name])) {
                 $fields[] = $this->repeaters[$name]->schema();
                 continue;
@@ -2026,7 +2092,7 @@ class Block
      */
     private function needsEditorScript(): bool
     {
-        if ($this->repeaters !== []) {
+        if ($this->innerBlocks || $this->repeaters !== []) {
             return true;
         }
 
@@ -2083,10 +2149,13 @@ class Block
     private function queueEditorConfig(): void
     {
         self::$editorBlocks[$this->name] = [
-            'storage'   => $this->saveAsContent ? 'content' : 'meta',
-            'attribute' => $this->saveAsContent ? '' : $this->metaKey(),
-            'instance'  => $this->saveAsContent ? '' : self::INSTANCE_ATTRIBUTE,
-            'fields'    => $this->saveAsContent ? $this->repeaterSchemas() : $this->fieldSchemas(),
+            'storage'     => $this->saveAsContent ? 'content' : 'meta',
+            'attribute'   => $this->saveAsContent ? '' : $this->metaKey(),
+            'instance'    => $this->saveAsContent ? '' : self::INSTANCE_ATTRIBUTE,
+            'fields'      => ($this->saveAsContent && !$this->innerBlocks)
+                ? $this->repeaterSchemas()
+                : $this->fieldSchemas(),
+            'innerBlocks' => $this->innerBlocks,
         ];
 
         if (!self::$editorHooked) {

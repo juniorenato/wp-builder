@@ -28,8 +28,36 @@
         var MediaUploadCheck = wp.blockEditor.MediaUploadCheck;
         var useBlockProps = wp.blockEditor.useBlockProps;
         var useSelect = wp.data.useSelect;
+        var InnerBlocks = wp.blockEditor.InnerBlocks;
         var Button = wp.components.Button;
         var i18n = config.i18n || {};
+
+        function innerBlocksSave() {
+            return InnerBlocks ? el(InnerBlocks.Content) : null;
+        }
+
+        wp.hooks.addFilter('blocks.registerBlockType', 'wpb/inner-blocks-save', function (settings, name) {
+            if (!config.blocks[name] || !config.blocks[name].innerBlocks) {
+                return settings;
+            }
+
+            return Object.assign({}, settings, { save: innerBlocksSave });
+        });
+
+        if (wp.blocks && wp.blocks.getBlockTypes && wp.blocks.unregisterBlockType && wp.blocks.registerBlockType) {
+            wp.blocks.getBlockTypes().forEach(function (blockType) {
+                if (!config.blocks[blockType.name] || !config.blocks[blockType.name].innerBlocks) {
+                    return;
+                }
+
+                if (blockType.save === innerBlocksSave) {
+                    return;
+                }
+
+                wp.blocks.unregisterBlockType(blockType.name);
+                wp.blocks.registerBlockType(blockType.name, blockType);
+            });
+        }
 
         function fieldClass(name) {
             return String(name).replace(/[^A-Za-z0-9_-]/g, '');
@@ -43,6 +71,10 @@
             var item = {};
 
             fields.forEach(function (field) {
+                if (field.type === 'innerBlocks') {
+                    return;
+                }
+
                 item[field.name] = field.type === 'repeater' ? [] : field.default;
             });
 
@@ -417,6 +449,10 @@
             var bag = Object.assign({}, source || {});
 
             (fields || []).forEach(function (field) {
+                if (field.type === 'innerBlocks') {
+                    return;
+                }
+
                 if (!Object.prototype.hasOwnProperty.call(bag, field.name)) {
                     bag[field.name] = field.type === 'repeater' ? [] : field.default;
                 }
@@ -667,6 +703,14 @@
             blockProps.className = (blockProps.className ? blockProps.className + ' ' : '') + 'wpb-block';
 
             return el('div', blockProps, blockConfig.fields.map(function (field) {
+                if (field.type === 'innerBlocks') {
+                    return InnerBlocks
+                        ? el('div', { key: field.name, className: 'wpb-inner-blocks' },
+                            el(InnerBlocks)
+                        )
+                        : null;
+                }
+
                 if (field.type === 'repeater') {
                     return el(RepeaterList, {
                         key: field.name,

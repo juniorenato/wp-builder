@@ -9,6 +9,13 @@
 	margin-top: 12px;
 }
 
+.wpb-block .wpb-inner-blocks {
+	box-sizing: border-box;
+	padding: 8px;
+	border: 1px dashed var(--wp-components-color-gray-300, #ddd);
+	border-radius: 2px;
+}
+
 .wpb-block .wpb-repeater__item {
 	box-sizing: border-box;
 	padding: 12px;
@@ -158,7 +165,7 @@
 	margin-left: 1rem;
 }
 
-.wpb-block .components-button {
+.wpb-block .components-button:not(.block-editor-inserter__toggle) {
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 	margin-top: 1rem;
 }
