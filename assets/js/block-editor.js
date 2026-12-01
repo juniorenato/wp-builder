@@ -24,13 +24,40 @@
     function bindFields() {
         var config = window.wpbBlockEditor || { i18n: {}, blocks: {} };
         var el = wp.element.createElement;
-        var PlainText = wp.blockEditor.PlainText;
         var MediaUpload = wp.blockEditor.MediaUpload;
         var MediaUploadCheck = wp.blockEditor.MediaUploadCheck;
         var useBlockProps = wp.blockEditor.useBlockProps;
         var useSelect = wp.data.useSelect;
+        var InnerBlocks = wp.blockEditor.InnerBlocks;
         var Button = wp.components.Button;
         var i18n = config.i18n || {};
+
+        function innerBlocksSave() {
+            return InnerBlocks ? el(InnerBlocks.Content) : null;
+        }
+
+        wp.hooks.addFilter('blocks.registerBlockType', 'wpb/inner-blocks-save', function (settings, name) {
+            if (!config.blocks[name] || !config.blocks[name].innerBlocks) {
+                return settings;
+            }
+
+            return Object.assign({}, settings, { save: innerBlocksSave });
+        });
+
+        if (wp.blocks && wp.blocks.getBlockTypes && wp.blocks.unregisterBlockType && wp.blocks.registerBlockType) {
+            wp.blocks.getBlockTypes().forEach(function (blockType) {
+                if (!config.blocks[blockType.name] || !config.blocks[blockType.name].innerBlocks) {
+                    return;
+                }
+
+                if (blockType.save === innerBlocksSave) {
+                    return;
+                }
+
+                wp.blocks.unregisterBlockType(blockType.name);
+                wp.blocks.registerBlockType(blockType.name, blockType);
+            });
+        }
 
         function fieldClass(name) {
             return String(name).replace(/[^A-Za-z0-9_-]/g, '');
@@ -44,10 +71,24 @@
             var item = {};
 
             fields.forEach(function (field) {
+                if (field.type === 'innerBlocks') {
+                    return;
+                }
+
                 item[field.name] = field.type === 'repeater' ? [] : field.default;
             });
 
             return item;
+        }
+
+        function labeledTextInput(className, field, inputProps) {
+            return el('label', { className: className + ' wpb-text-control' },
+                el('span', { className: 'wpb-field__label' }, field.label),
+                el('input', Object.assign({
+                    className: 'wpb-text-control__input wpb-text-control__input--single',
+                    onMouseDown: stop
+                }, inputProps))
+            );
         }
 
         function ImageField(props) {
@@ -60,9 +101,11 @@
                 return select('core').getMedia(props.value);
             }, [props.value]);
             var file = field.type === 'file';
-            var className = 'wp-block-image is-layout-flow wpb-field wpb-field--' + fieldClass(field.name) + ' wpb-field--' + (file ? 'file' : 'image') + ' components-placeholder__fieldset';
+            var className = 'is-layout-flow wpb-field__media wpb-field--' + fieldClass(field.name) + ' wpb-field--' + (file ? 'file' : 'image');
 
-            return el(MediaUploadCheck, null,
+            return el('div', { className: 'wpb-field wpb-field--' + fieldClass(field.name) + ' wpb-field--' + (file ? 'file' : 'image') },
+                el('span', { className: 'wpb-field__label' }, field.label),
+                el(MediaUploadCheck, null,
                 el(MediaUpload, {
                     onSelect: function (selected) {
                         props.onChange(selected && selected.id ? selected.id : 0);
@@ -93,7 +136,7 @@
                         );
                     }
                 })
-            );
+            ));
         }
 
         function InlineField(props) {
@@ -143,7 +186,7 @@
                         }),
                         el('input', {
                             type: 'text',
-                            className: 'wpb-color-control__value components-text-control__input',
+                            className: 'wpb-color-control__value',
                             value: props.value || '',
                             placeholder: '#000000',
                             spellCheck: false,
@@ -157,7 +200,8 @@
             }
 
             if (field.type === 'radio') {
-                return el('div', { className: className, role: 'radiogroup', 'aria-label': field.label },
+                return el('div', { className: className, role: 'radiogroup', 'aria-labelledby': field.name + '-label' },
+                    el('span', { id: field.name + '-label', className: 'wpb-field__label' }, field.label),
                     (field.enum || []).map(function (choice) {
                         return el('label', { key: choice, className: 'wpb-field__choice' },
                             el('input', {
@@ -177,25 +221,29 @@
             }
 
             if (field.type === 'enum') {
-                return el('select', {
-                    className: 'components-select-control__input ' + className,
-                    value: value || field.default || '',
-                    'aria-label': field.label,
-                    onMouseDown: stop,
-                    onChange: function (event) {
-                        props.onChange(event.target.value);
-                    }
-                }, (field.enum || []).map(function (option) {
-                    return el('option', { key: option, value: option }, option);
-                }));
+                return el('label', { className: className + ' wpb-text-control wpb-select-control' },
+                    el('span', { className: 'wpb-field__label' }, field.label),
+                    el('select', {
+                        className: 'wpb-text-control__input wpb-text-control__input--single wpb-select-control__input',
+                        value: value || field.default || '',
+                        onMouseDown: stop,
+                        onChange: function (event) {
+                            props.onChange(event.target.value);
+                        }
+                    }, (field.enum || []).map(function (option) {
+                        return el('option', { key: option, value: option }, option);
+                    }))
+                );
             }
 
             if (field.type === 'integer' || field.type === 'number') {
-                return el(PlainText, {
-                    className: className,
+                return labeledTextInput(className, field, {
+                    type: 'text',
+                    inputMode: field.type === 'integer' ? 'numeric' : 'decimal',
                     value: value === 0 || value ? String(value) : '',
-                    placeholder: field.label,
-                    onChange: function (next) {
+                    onChange: function (event) {
+                        var next = event.target.value;
+
                         if (next === '') {
                             props.onChange(field.default);
                             return;
@@ -215,11 +263,12 @@
                 });
             }
 
-            return el(PlainText, {
-                className: className,
+            return labeledTextInput(className, field, {
+                type: 'text',
                 value: value || '',
-                placeholder: field.label,
-                onChange: props.onChange
+                onChange: function (event) {
+                    props.onChange(event.target.value);
+                }
             });
         }
 
@@ -400,6 +449,10 @@
             var bag = Object.assign({}, source || {});
 
             (fields || []).forEach(function (field) {
+                if (field.type === 'innerBlocks') {
+                    return;
+                }
+
                 if (!Object.prototype.hasOwnProperty.call(bag, field.name)) {
                     bag[field.name] = field.type === 'repeater' ? [] : field.default;
                 }
@@ -650,6 +703,14 @@
             blockProps.className = (blockProps.className ? blockProps.className + ' ' : '') + 'wpb-block';
 
             return el('div', blockProps, blockConfig.fields.map(function (field) {
+                if (field.type === 'innerBlocks') {
+                    return InnerBlocks
+                        ? el('div', { key: field.name, className: 'wpb-inner-blocks' },
+                            el(InnerBlocks)
+                        )
+                        : null;
+                }
+
                 if (field.type === 'repeater') {
                     return el(RepeaterList, {
                         key: field.name,

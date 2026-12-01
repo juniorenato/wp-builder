@@ -1,29 +1,29 @@
 /*
- * WordPress layout and component classes cover stacking, gap, buttons,
- * plain text, selects, and images. These rules are the frames core does
- * not provide, plus textarea, HTML, and color controls drawn in the canvas.
+ * Field chrome inside WPB blocks only. Every selector starts with `.wpb-block`
+ * so these rules never override core editor or block library styles.
  */
 
-.wpb-block {
-	box-sizing: border-box;
-	padding: 16px;
-	border: 1px solid #000;
+.wpb-block > * + *,
+.wpb-block .wpb-repeater__item > * + *,
+.wpb-block .wpb-repeater > * + * {
+	margin-top: 12px;
 }
 
-.wpb-repeater__item {
+.wpb-block .wpb-inner-blocks {
 	box-sizing: border-box;
-	width: 100%;
+	padding: 8px;
+	border: 1px dashed var(--wp-components-color-gray-300, #ddd);
+	border-radius: 2px;
+}
+
+.wpb-block .wpb-repeater__item {
+	box-sizing: border-box;
 	padding: 12px;
 	border: 1px solid var(--wp-components-color-gray-300, #ddd);
 	border-radius: 2px;
 }
 
-.wpb-repeater__item > * + *,
-.wpb-repeater > * + * {
-	margin-top: 12px;
-}
-
-.wpb-repeater__actions {
+.wpb-block .wpb-repeater__actions {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -31,7 +31,7 @@
 	margin: 0;
 }
 
-.wpb-field__label {
+.wpb-block .wpb-field__label {
 	display: block;
 	margin: 0 0 8px;
 	color: #1e1e1e;
@@ -43,20 +43,21 @@
 	text-transform: uppercase;
 }
 
-.wpb-text-control {
+.wpb-block .wpb-text-control {
 	display: block;
-	width: 100%;
-	margin: 0;
+	margin-left: 0;
+	margin-right: 0;
+	margin-bottom: 0;
 }
 
-.wpb-text-control__input {
+.wpb-block .wpb-text-control__input {
 	display: block;
 	box-sizing: border-box;
 	width: 100%;
 	min-height: 80px;
 	margin: 0;
 	padding: 8px 12px;
-	border: 1px solid #949494;
+	border: 1px solid #000;
 	border-radius: 2px;
 	background: #fff;
 	box-shadow: 0 0 0 transparent;
@@ -67,26 +68,36 @@
 	resize: vertical;
 }
 
-.wpb-text-control__input:focus {
+.wpb-block .wpb-text-control__input:focus {
 	border-color: var(--wp-admin-theme-color, #3858e9);
 	box-shadow: 0 0 0 0.5px var(--wp-admin-theme-color, #3858e9);
 	outline: 2px solid transparent;
 }
 
-.wpb-text-control__input--html {
+.wpb-block .wpb-text-control__input--single {
+	min-height: 0;
+	height: auto;
+	resize: none;
+}
+
+.wpb-block .wpb-text-control__input--html {
 	direction: ltr;
 	font-family: Menlo, Consolas, Monaco, monospace;
 	font-size: 12px;
 	line-height: 1.6;
 }
 
-.wpb-color-control__row {
+.wpb-block .wpb-select-control__input {
+	cursor: pointer;
+}
+
+.wpb-block .wpb-color-control__row {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
 
-input[type="color"].wpb-color-control__swatch {
+.wpb-block input[type="color"].wpb-color-control__swatch {
 	flex: 0 0 28px;
 	box-sizing: border-box;
 	width: 28px;
@@ -102,33 +113,59 @@ input[type="color"].wpb-color-control__swatch {
 	-webkit-appearance: none;
 }
 
-.wpb-color-control__swatch::-webkit-color-swatch-wrapper {
+.wpb-block .wpb-color-control__swatch::-webkit-color-swatch-wrapper {
 	padding: 0;
 }
 
-.wpb-color-control__swatch::-webkit-color-swatch,
-.wpb-color-control__swatch::-moz-color-swatch {
+.wpb-block .wpb-color-control__swatch::-webkit-color-swatch,
+.wpb-block .wpb-color-control__swatch::-moz-color-swatch {
 	border: none;
 	border-radius: 50%;
 }
 
-.wpb-color-control__value {
+.wpb-block .wpb-color-control__value {
 	flex: 1 1 auto;
 	min-width: 0;
 	box-sizing: border-box;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1px solid #000;
+	border-radius: 2px;
+	background: #fff;
+	color: #1e1e1e;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+	font-size: 13px;
+	line-height: 1.5;
 }
 
-.wpb-field--image > .components-placeholder {
-	width: 100%;
+.wpb-block .wpb-field--image .components-placeholder,
+.wpb-block .wpb-field--file .components-placeholder {
+	display: flex;
+	box-sizing: border-box;
 	align-items: center;
 	justify-content: center;
 	text-align: center;
 	cursor: pointer;
 }
 
-.wpb-field--image > .components-placeholder .components-placeholder__label {
-	width: 100%;
+.wpb-block .wpb-field--image .components-placeholder .components-placeholder__label,
+.wpb-block .wpb-field--file .components-placeholder .components-placeholder__label {
 	margin: 0;
 	justify-content: center;
 	text-align: center;
+}
+
+.wpb-block .wpb-field__media img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.wpb-block .wpb-field__choice + .wpb-field__choice {
+	margin-left: 1rem;
+}
+
+.wpb-block .components-button:not(.block-editor-inserter__toggle) {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+	margin-top: 1rem;
 }
