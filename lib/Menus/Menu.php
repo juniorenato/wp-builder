@@ -215,7 +215,7 @@ class Menu
         }
 
         $this->queued = true;
-        Builder::onInit([$this, 'registerMenu']);
+        Builder::onInit([$this, 'registerMenu'], Builder::INIT_REGISTER);
 
         return $this;
     }
@@ -231,7 +231,7 @@ class Menu
     {
         if (function_exists('register_nav_menu')) {
             foreach ($this->locations as $location => $description) {
-                register_nav_menu($location, $description);
+                register_nav_menu($location, Builder::translate($description));
             }
         }
 

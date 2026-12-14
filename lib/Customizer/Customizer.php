@@ -323,8 +323,8 @@ class Customizer
             }
 
             $manager->add_panel($panel['id'], [
-                'title'       => $panel['title'],
-                'description' => $panel['description'],
+                'title'       => Builder::translate($panel['title']),
+                'description' => Builder::translate($panel['description']),
                 'priority'    => $panel['priority'],
                 'capability'  => self::CAPABILITY,
             ]);
@@ -336,8 +336,8 @@ class Customizer
             }
 
             $args = [
-                'title'       => $section['title'],
-                'description' => $section['description'],
+                'title'       => Builder::translate($section['title']),
+                'description' => Builder::translate($section['description']),
                 'priority'    => $section['priority'],
                 'capability'  => self::CAPABILITY,
             ];
@@ -547,8 +547,8 @@ class Customizer
     private function addControl(\WP_Customize_Manager $manager, string $sectionId, array $field, int $priority): void
     {
         $args = [
-            'label'       => $field['label'],
-            'description' => $field['description'],
+            'label'       => Builder::translate($field['label']),
+            'description' => Builder::translate($field['description']),
             'section'     => $sectionId,
             'priority'    => $priority,
         ];
@@ -714,6 +714,32 @@ class Customizer
     }
 
     /**
+     * Translates labels in a repeater schema, including nested fields.
+     *
+     * @param array<string, mixed> $schema Repeater schema.
+     *
+     * @return array<string, mixed> Schema with translated labels.
+     */
+    private function translatedSchema(array $schema): array
+    {
+        foreach (['label', 'description'] as $key) {
+            if (isset($schema[$key]) && is_string($schema[$key])) {
+                $schema[$key] = Builder::translate($schema[$key]);
+            }
+        }
+
+        if (isset($schema['fields']) && is_array($schema['fields'])) {
+            foreach ($schema['fields'] as $index => $field) {
+                if (is_array($field)) {
+                    $schema['fields'][$index] = $this->translatedSchema($field);
+                }
+            }
+        }
+
+        return $schema;
+    }
+
+    /**
      * Adds the repeater control for one setting.
      *
      * @param \WP_Customize_Manager $manager   Customizer manager.
@@ -727,13 +753,15 @@ class Customizer
         array $field,
         int $priority
     ): void {
+        $schema = is_array($field['schema'] ?? null) ? $field['schema'] : [];
+
         $manager->add_control(new RepeaterControl($manager, (string) $field['id'], [
-            'label'       => (string) ($field['label'] ?? ''),
-            'description' => (string) ($field['description'] ?? ''),
+            'label'       => Builder::translate((string) ($field['label'] ?? '')),
+            'description' => Builder::translate((string) ($field['description'] ?? '')),
             'section'     => $sectionId,
             'priority'    => $priority,
             'settings'    => (string) $field['id'],
-            'schema'      => is_array($field['schema'] ?? null) ? $field['schema'] : [],
+            'schema'      => $this->translatedSchema($schema),
         ]));
     }
 

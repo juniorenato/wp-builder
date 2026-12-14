@@ -58,6 +58,6 @@ class RemovePostType extends EditPostType
             'can_export'          => false,
         ]);
 
-        add_filter('register_' . $this->postType . '_post_type_args', [$this, 'registerArgs']);
+        $this->edit();
     }
 }

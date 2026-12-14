@@ -114,7 +114,7 @@ class CustomPostType extends PostType
             return false;
         }
 
-        Builder::onInit([$this, 'registerPostType']);
+        Builder::onInit([$this, 'registerPostType'], Builder::INIT_REGISTER);
 
         return true;
     }

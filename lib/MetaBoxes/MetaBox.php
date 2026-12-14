@@ -210,7 +210,7 @@ class MetaBox
             return false;
         }
 
-        Builder::onInit([$this, 'setMetaboxes']);
+        Builder::onInit([$this, 'setMetaboxes'], Builder::INIT_REGISTER);
 
         return true;
     }
@@ -285,7 +285,7 @@ class MetaBox
     {
         add_meta_box(
             $this->metaBox,
-            $this->title,
+            Builder::translate($this->title),
             [$this, 'registerMetabox'],
             $this->screen,
             $this->context,

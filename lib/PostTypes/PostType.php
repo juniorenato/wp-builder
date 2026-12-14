@@ -181,6 +181,8 @@ class PostType
     {
         Builder::loadTranslations();
 
+        $singular  = Builder::translate($this->singular);
+        $plural    = Builder::translate($this->plural);
         $new       = $this->male ? __('new', 'wpb') : __('female_new', 'wpb');
         $found     = $this->male ? __('found', 'wpb') : __('female_found', 'wpb');
         $parent    = $this->male ? __('parent', 'wpb') : __('female_parent', 'wpb');
@@ -189,43 +191,45 @@ class PostType
         $published = $this->male ? __('published', 'wpb') : __('female_published', 'wpb');
         $scheduled = $this->male ? __('scheduled', 'wpb') : __('female_scheduled', 'wpb');
         $updated   = $this->male ? __('updated', 'wpb') : __('female_updated', 'wpb');
+        $custom    = [];
 
-        $this->labels = array_merge([
-            'name'                     => ucfirst($this->plural),
-            'singular_name'            => ucfirst($this->singular),
-            'add_new'                  => ucfirst(sprintf(__('add %s %s', 'wpb'), $new, $this->singular)),
-            'add_new_item'             => ucfirst(sprintf(__('add %s %s', 'wpb'), $new, $this->singular)),
-            'edit_item'                => ucfirst(sprintf(__('edit %s', 'wpb'), $this->singular)),
-            'new_item'                 => ucfirst($new . ' ' . $this->singular),
-            'view_item'                => ucfirst(sprintf(__('view %s', 'wpb'), $this->singular)),
-            'view_items'               => ucfirst(sprintf(__('view %s', 'wpb'), $this->plural)),
-            'search_items'             => ucfirst(sprintf(__('search %s', 'wpb'), $this->plural)),
-            'not_found'                => ucfirst(sprintf(__('%s not %s', 'wpb'), $this->plural, $found)),
-            'not_found_in_trash'       => ucfirst(sprintf(__('%s not %s in trash', 'wpb'), $this->plural, $found)),
-            'parent_item_colon'        => ucfirst($this->singular . ' ' . $parent),
-            'all_items'                => ucfirst($all . ' ' . $this->plural),
-            'archives'                 => ucfirst(sprintf(__('archives of %s', 'wpb'), $this->plural)),
-            'attributes'               => ucfirst(__('attributes', 'wpb')),
-            'insert_into_item'         => ucfirst(sprintf(__('insert into %s', 'wpb'), $this->plural)),
-            'uploaded_to_this_item'    => ucfirst(sprintf(__('updated to %s %s', 'wpb'), $item, $this->singular)),
-            'menu_name'                => ucfirst($this->plural),
-            'filter_items_list'        => ucfirst($this->plural),
-            'items_list_navigation'    => ucfirst($this->plural),
-            'items_list'               => ucfirst($this->plural),
-            'item_published'           => ucfirst($this->singular . ' ' . $published),
-            'item_published_privately' => ucfirst(sprintf(__('%s %s privately', 'wpb'), $this->singular, $published)),
-            'item_reverted_to_draft'   => ucfirst(sprintf(__('%s reverted to draft', 'wpb'), $this->singular)),
-            'item_trashed'             => ucfirst(sprintf(__('%s trashed', 'wpb'), $this->singular)),
-            'item_scheduled'           => ucfirst($this->singular . ' ' . $scheduled),
-            'item_updated'             => ucfirst($this->singular . ' ' . $updated),
-            'item_link'                => ucfirst(sprintf(__('link to %s', 'wpb'), $this->plural)),
-            'item_link_description'    => ucfirst(sprintf(__('a link to %s', 'wpb'), $this->singular)),
-        ], $this->labels);
-
-        if (!isset($this->args['labels'])) {
-            $this->args('labels', $this->labels);
+        foreach ($this->labels as $key => $label) {
+            $custom[$key] = Builder::translate($label);
         }
 
+        $this->labels = array_merge([
+            'name'                     => ucfirst($plural),
+            'singular_name'            => ucfirst($singular),
+            'add_new'                  => ucfirst(sprintf(__('add %s %s', 'wpb'), $new, $singular)),
+            'add_new_item'             => ucfirst(sprintf(__('add %s %s', 'wpb'), $new, $singular)),
+            'edit_item'                => ucfirst(sprintf(__('edit %s', 'wpb'), $singular)),
+            'new_item'                 => ucfirst($new . ' ' . $singular),
+            'view_item'                => ucfirst(sprintf(__('view %s', 'wpb'), $singular)),
+            'view_items'               => ucfirst(sprintf(__('view %s', 'wpb'), $plural)),
+            'search_items'             => ucfirst(sprintf(__('search %s', 'wpb'), $plural)),
+            'not_found'                => ucfirst(sprintf(__('%s not %s', 'wpb'), $plural, $found)),
+            'not_found_in_trash'       => ucfirst(sprintf(__('%s not %s in trash', 'wpb'), $plural, $found)),
+            'parent_item_colon'        => ucfirst($singular . ' ' . $parent),
+            'all_items'                => ucfirst($all . ' ' . $plural),
+            'archives'                 => ucfirst(sprintf(__('archives of %s', 'wpb'), $plural)),
+            'attributes'               => ucfirst(__('attributes', 'wpb')),
+            'insert_into_item'         => ucfirst(sprintf(__('insert into %s', 'wpb'), $plural)),
+            'uploaded_to_this_item'    => ucfirst(sprintf(__('updated to %s %s', 'wpb'), $item, $singular)),
+            'menu_name'                => ucfirst($plural),
+            'filter_items_list'        => ucfirst($plural),
+            'items_list_navigation'    => ucfirst($plural),
+            'items_list'               => ucfirst($plural),
+            'item_published'           => ucfirst($singular . ' ' . $published),
+            'item_published_privately' => ucfirst(sprintf(__('%s %s privately', 'wpb'), $singular, $published)),
+            'item_reverted_to_draft'   => ucfirst(sprintf(__('%s reverted to draft', 'wpb'), $singular)),
+            'item_trashed'             => ucfirst(sprintf(__('%s trashed', 'wpb'), $singular)),
+            'item_scheduled'           => ucfirst($singular . ' ' . $scheduled),
+            'item_updated'             => ucfirst($singular . ' ' . $updated),
+            'item_link'                => ucfirst(sprintf(__('link to %s', 'wpb'), $plural)),
+            'item_link_description'    => ucfirst(sprintf(__('a link to %s', 'wpb'), $singular)),
+        ], $custom);
+
+        $this->args('labels', $this->labels);
         $this->defaultLabelsBuilt = true;
     }
 

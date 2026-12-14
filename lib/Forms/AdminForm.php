@@ -1363,6 +1363,8 @@ trait AdminForm
 
         $this->field = $field;
         $this->field['type'] = $fieldType;
+        $this->field['label'] = Builder::translate((string) ($this->field['label'] ?? ''));
+        $this->field['description'] = Builder::translate((string) ($this->field['description'] ?? ''));
 
         $storage = (string) ($this->field['storage'] ?? $this->field['name'] ?? '');
 
@@ -1382,6 +1384,8 @@ trait AdminForm
     {
         $previous = $this->field;
         $this->field = $field;
+        $this->field['label'] = Builder::translate((string) ($this->field['label'] ?? ''));
+        $this->field['description'] = Builder::translate((string) ($this->field['description'] ?? ''));
         $partialPath = ($field['type'] ?? '') === 'repeater'
             ? ''
             : $this->fieldPartialPath((string) ($field['type'] ?? 'text'));
