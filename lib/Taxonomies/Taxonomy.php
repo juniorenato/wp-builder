@@ -177,37 +177,44 @@ class Taxonomy
     {
         Builder::loadTranslations();
 
-        $new    = $this->male ? __('new', 'wpb') : __('female_new', 'wpb');
-        $found  = $this->male ? __('found', 'wpb') : __('female_found', 'wpb');
-        $parent = $this->male ? __('parent', 'wpb') : __('female_parent', 'wpb');
-        $all    = $this->male ? __('all', 'wpb') : __('female_all', 'wpb');
-        $used   = $this->male ? __('used', 'wpb') : __('female_used', 'wpb');
+        $singular = Builder::translate($this->singular);
+        $plural   = Builder::translate($this->plural);
+        $new      = $this->male ? __('new', 'wpb') : __('female_new', 'wpb');
+        $found    = $this->male ? __('found', 'wpb') : __('female_found', 'wpb');
+        $parent   = $this->male ? __('parent', 'wpb') : __('female_parent', 'wpb');
+        $all      = $this->male ? __('all', 'wpb') : __('female_all', 'wpb');
+        $used     = $this->male ? __('used', 'wpb') : __('female_used', 'wpb');
+        $custom   = [];
+
+        foreach ($this->labels as $key => $label) {
+            $custom[$key] = Builder::translate($label);
+        }
 
         $this->labels = array_merge([
-            'name'                       => ucfirst($this->plural),
-            'singular_name'              => ucfirst($this->singular),
-            'search_items'               => ucfirst(sprintf(__('search %s', 'wpb'), $this->plural)),
-            'popular_items'              => ucfirst(sprintf(__('popular %s', 'wpb'), $this->plural)),
-            'all_items'                  => ucfirst($all . ' ' . $this->plural),
-            'parent_item'                => ucfirst($this->singular . ' ' . $parent),
-            'parent_item_colon'          => ucfirst($this->singular . ' ' . $parent . ':'),
-            'edit_item'                  => ucfirst(sprintf(__('edit %s', 'wpb'), $this->singular)),
-            'view_item'                  => ucfirst(sprintf(__('view %s', 'wpb'), $this->singular)),
-            'update_item'                => ucfirst(sprintf(__('update %s', 'wpb'), $this->singular)),
-            'add_new_item'               => ucfirst(sprintf(__('add %s %s', 'wpb'), $new, $this->singular)),
+            'name'                       => ucfirst($plural),
+            'singular_name'              => ucfirst($singular),
+            'search_items'               => ucfirst(sprintf(__('search %s', 'wpb'), $plural)),
+            'popular_items'              => ucfirst(sprintf(__('popular %s', 'wpb'), $plural)),
+            'all_items'                  => ucfirst($all . ' ' . $plural),
+            'parent_item'                => ucfirst($singular . ' ' . $parent),
+            'parent_item_colon'          => ucfirst($singular . ' ' . $parent . ':'),
+            'edit_item'                  => ucfirst(sprintf(__('edit %s', 'wpb'), $singular)),
+            'view_item'                  => ucfirst(sprintf(__('view %s', 'wpb'), $singular)),
+            'update_item'                => ucfirst(sprintf(__('update %s', 'wpb'), $singular)),
+            'add_new_item'               => ucfirst(sprintf(__('add %s %s', 'wpb'), $new, $singular)),
             'new_item_name'              => ucfirst(sprintf(__('%s name', 'wpb'), $new)),
-            'separate_items_with_commas' => ucfirst(sprintf(__('separate %s with commas', 'wpb'), $this->plural)),
-            'add_or_remove_items'        => ucfirst(sprintf(__('add or remove %s', 'wpb'), $this->plural)),
-            'not_found'                  => ucfirst(sprintf(__('%s not %s', 'wpb'), $this->singular, $found)),
-            'no_terms'                   => ucfirst(sprintf(__('without %s', 'wpb'), $this->plural)),
-            'filter_by_item'             => ucfirst(sprintf(__('filter by %s', 'wpb'), $this->singular)),
-            'items_list_navigation'      => ucfirst(sprintf(__('%s list navigation', 'wpb'), $this->plural)),
-            'items_list'                 => ucfirst(sprintf(__('%s list', 'wpb'), $this->plural)),
-            'most_used'                  => ucfirst(sprintf(__('%s most %s', 'wpb'), $this->singular, $used)),
-            'back_to_items'              => ucfirst(sprintf(__('back to %s', 'wpb'), $this->plural)),
-            'item_link'                  => ucfirst(sprintf(__('link to %s.', 'wpb'), $this->plural)),
-            'item_link_description'      => ucfirst(sprintf(__('a link to %s.', 'wpb'), $this->plural)),
-        ], $this->labels);
+            'separate_items_with_commas' => ucfirst(sprintf(__('separate %s with commas', 'wpb'), $plural)),
+            'add_or_remove_items'        => ucfirst(sprintf(__('add or remove %s', 'wpb'), $plural)),
+            'not_found'                  => ucfirst(sprintf(__('%s not %s', 'wpb'), $singular, $found)),
+            'no_terms'                   => ucfirst(sprintf(__('without %s', 'wpb'), $plural)),
+            'filter_by_item'             => ucfirst(sprintf(__('filter by %s', 'wpb'), $singular)),
+            'items_list_navigation'      => ucfirst(sprintf(__('%s list navigation', 'wpb'), $plural)),
+            'items_list'                 => ucfirst(sprintf(__('%s list', 'wpb'), $plural)),
+            'most_used'                  => ucfirst(sprintf(__('%s most %s', 'wpb'), $singular, $used)),
+            'back_to_items'              => ucfirst(sprintf(__('back to %s', 'wpb'), $plural)),
+            'item_link'                  => ucfirst(sprintf(__('link to %s.', 'wpb'), $plural)),
+            'item_link_description'      => ucfirst(sprintf(__('a link to %s.', 'wpb'), $plural)),
+        ], $custom);
 
         $this->defaultLabelsBuilt = true;
     }
@@ -469,7 +476,7 @@ class Taxonomy
             return false;
         }
 
-        Builder::onInit([$this, 'registerTaxonomy']);
+        Builder::onInit([$this, 'registerTaxonomy'], Builder::INIT_REGISTER);
 
         return $this;
     }

@@ -485,7 +485,7 @@ class Repeater
         return [
             'name'   => $this->name,
             'type'   => 'repeater',
-            'label'  => $this->label,
+            'label'  => Builder::translate($this->label),
             'min'    => $this->min,
             'max'    => $this->max,
             'fields' => $this->fieldSchemas(),
@@ -548,7 +548,13 @@ class Repeater
                 continue;
             }
 
-            $fields[] = $this->scalars[$name];
+            $field = $this->scalars[$name];
+
+            if (isset($field['label']) && is_string($field['label'])) {
+                $field['label'] = Builder::translate($field['label']);
+            }
+
+            $fields[] = $field;
         }
 
         return $fields;

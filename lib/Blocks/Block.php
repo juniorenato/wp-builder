@@ -1441,7 +1441,7 @@ class Block
         $inner = '';
 
         if ($this->isBlockRendererRequest() && $content === '') {
-            $inner = '<p class="wpb-block-placeholder">' . esc_html($this->title) . '</p>';
+            $inner = '<p class="wpb-block-placeholder">' . esc_html(Builder::translate($this->title)) . '</p>';
         }
 
         $inner .= $content;
@@ -1498,7 +1498,7 @@ class Block
             return false;
         }
 
-        Builder::onInit([$this, 'registerBlock']);
+        Builder::onInit([$this, 'registerBlock'], Builder::INIT_REGISTER);
 
 
         return true;
@@ -1629,7 +1629,7 @@ class Block
     protected function setArgs(): void
     {
         $args = [
-            'title'           => $this->title,
+            'title'           => Builder::translate($this->title),
             'category'        => $this->category,
             'attributes'      => $this->attributes,
             'supports'        => $this->supports,
@@ -1637,7 +1637,7 @@ class Block
         ];
 
         if ($this->description !== '') {
-            $args['description'] = $this->description;
+            $args['description'] = Builder::translate($this->description);
         }
 
         if ($this->icon !== '') {
@@ -1665,6 +1665,7 @@ class Block
         );
         $this->args['supports']['autoRegister'] = true;
         $this->applyStorageAttributes();
+        $this->args['attributes'] = $this->translatedAttributeLabels($this->args['attributes'] ?? []);
         $this->args['render_callback'] = [$this, 'renderBlock'];
 
         if ($this->needsEditorScript()) {
@@ -2042,7 +2043,7 @@ class Block
         $field = [
             'name'    => $name,
             'type'    => $type,
-            'label'   => (string) ($schema['label'] ?? $name),
+            'label'   => Builder::translate((string) ($schema['label'] ?? $name)),
             'default' => $schema['default'] ?? $this->scalarDefault($type),
         ];
 
@@ -2302,6 +2303,26 @@ class Block
     public static function revisionMetaKeys(array $keys): array
     {
         return array_values(array_unique(array_merge($keys, array_values(self::$revisionKeys))));
+    }
+
+    /**
+     * Translates attribute labels copied into `register_block_type()` arguments.
+     *
+     * @param array<string, mixed> $attributes Attribute schemas.
+     *
+     * @return array<string, mixed> Schemas with translated labels.
+     */
+    private function translatedAttributeLabels(array $attributes): array
+    {
+        foreach ($attributes as $name => $schema) {
+            if (!is_array($schema) || !isset($schema['label']) || !is_string($schema['label'])) {
+                continue;
+            }
+
+            $attributes[$name]['label'] = Builder::translate($schema['label']);
+        }
+
+        return $attributes;
     }
 
     /**

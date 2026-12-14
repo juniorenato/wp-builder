@@ -48,7 +48,7 @@ $wpbRepeaterRows = $wpbRepeater->rowsForForm($this->field['val'] ?? []);
     <input type="hidden" class="wpb-repeater__present" name="<?php echo esc_attr($wpbRepeaterName); ?>[__present]" value="1">
     <p class="wpb-repeater__footer">
         <button type="button" class="button button-primary wpb-repeater__add">
-            <?php echo esc_html(__('Add', 'wpb') . ' ' . (string) $wpbRepeaterSchema['label']); ?>
+            <?php echo esc_html(__('Add', 'wpb') . ' ' . \WPB\Builder::translate((string) $wpbRepeaterSchema['label'])); ?>
         </button>
     </p>
 </div>
