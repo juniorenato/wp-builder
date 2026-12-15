@@ -89,7 +89,7 @@ trait PostTypeMetaBox
             $metaBox->register();
         }
 
-        Builder::onInit([$this, 'setPostTypeMetaBoxes']);
+        Builder::onInit([$this, 'setPostTypeMetaBoxes'], Builder::INIT_REGISTER);
     }
 
     /**

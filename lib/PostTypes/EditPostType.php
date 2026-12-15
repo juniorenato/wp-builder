@@ -10,6 +10,8 @@
 
 namespace WPB\PostTypes;
 
+use WPB\Builder;
+
 /**
  * Overrides arguments of an already registered post type.
  *
@@ -20,6 +22,11 @@ namespace WPB\PostTypes;
  */
 class EditPostType extends PostType
 {
+    /**
+     * Whether `edit()` has already been queued on `init`.
+     */
+    private bool $editQueued = false;
+
     /**
      * Optionally loads and updates a post type immediately.
      *
@@ -50,7 +57,11 @@ class EditPostType extends PostType
     protected function init(): static
     {
         $this->postType = '';
+        $this->singular = '';
+        $this->plural = '';
+        $this->male = true;
         $this->labels = [];
+        $this->defaultLabelsBuilt = false;
         $this->rewrite = [];
         $this->taxonomies = [];
         $this->supports = [];
@@ -71,16 +82,20 @@ class EditPostType extends PostType
     #[\Override]
     public function setPostType(string $postType): static
     {
-        $postType = (array) get_post_type_object($postType);
+        $postType = sanitize_key($postType);
+        $this->postType = $postType;
+        $object = get_post_type_object($postType);
 
-        if ($postType) {
-            $this->postType = $postType['name'];
-            $postType['labels'] = (array) $postType['labels'];
+        if (!$object) {
+            return $this;
+        }
 
-            foreach ($postType as $key => $val) {
-                if (in_array($key, self::ARGS, true)) {
-                    $this->args($key, $val);
-                }
+        $stored = (array) $object;
+        $stored['labels'] = (array) ($stored['labels'] ?? []);
+
+        foreach ($stored as $key => $val) {
+            if (in_array($key, self::ARGS, true)) {
+                $this->args($key, $val);
             }
         }
 
@@ -109,6 +124,40 @@ class EditPostType extends PostType
             $this->registerMetaBoxes();
         }
 
+        if ($this->editQueued) {
+            return;
+        }
+
+        $this->editQueued = true;
+        Builder::onInit([$this, 'prepareEdit'], Builder::INIT_POST_TYPE);
+    }
+
+    /**
+     * Attaches the post type filter before built-in types are registered.
+     *
+     * When this runs after registration, the live post type object is updated
+     * because `register_{type}_post_type_args` has already fired.
+     *
+     * @see https://developer.wordpress.org/reference/hooks/register_post_type_post_type_args/
+     */
+    public function prepareEdit(): void
+    {
+        if ($this->postType === '') {
+            return;
+        }
+
+        if (!$this->defaultLabelsBuilt && $this->singular !== '') {
+            $this->buildDefaultLabels();
+        }
+
+        $object = get_post_type_object($this->postType);
+
+        if ($object instanceof \WP_Post_Type) {
+            $this->applyToRegisteredPostType($object);
+
+            return;
+        }
+
         add_filter('register_' . $this->postType . '_post_type_args', [$this, 'registerArgs']);
     }
 
@@ -123,6 +172,36 @@ class EditPostType extends PostType
      */
     public function registerArgs(array $args): array
     {
+        if (!$this->defaultLabelsBuilt && $this->singular !== '') {
+            $this->buildDefaultLabels();
+        }
+
         return array_merge($args, $this->args);
+    }
+
+    /**
+     * Writes edited arguments onto a post type that is already registered.
+     *
+     * @param \WP_Post_Type $postType Registered post type.
+     *
+     * @see https://developer.wordpress.org/reference/functions/get_post_type_labels/
+     */
+    private function applyToRegisteredPostType(\WP_Post_Type $postType): void
+    {
+        foreach ($this->args as $key => $value) {
+            if ($key === 'labels' || !in_array($key, self::ARGS, true) || !property_exists($postType, $key)) {
+                continue;
+            }
+
+            $postType->$key = $value;
+        }
+
+        if (!isset($this->args['labels']) || !is_array($this->args['labels'])) {
+            return;
+        }
+
+        $postType->labels = $this->args['labels'];
+        $postType->labels = get_post_type_labels($postType);
+        $postType->label = $postType->labels->name;
     }
 }
