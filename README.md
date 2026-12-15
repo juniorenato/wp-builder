@@ -173,11 +173,23 @@ use WPB\Builder;
 new Builder(Builder::PLUGIN);
 ```
 
-Constructors in this library are safe to call from a bootstrap file. Blocks, post types, taxonomies, menus, and meta boxes are created on `init`. A call made while `init` is running still creates them inside that hook. A call made after `init` has finished waits for the next request.
+The second argument is the project text domain. The library does not load that domain. The theme or plugin still calls `load_theme_textdomain()` or `load_plugin_textdomain()`. Pass the source string in each label. The library calls `__($text, $domain)` when the label is registered or rendered, and only after `init` has started. Omit the argument and every caller string stays as written.
+
+```php
+new Builder(Builder::THEME, 'my-theme');
+```
+
+These strings use that domain: the post type and taxonomy singular name, plural name, and `labels()` values; the meta box title; the menu location description; field labels and descriptions; customizer panel and section titles and descriptions; the block title, description, and attribute labels.
+
+Words the library builds around a post type or taxonomy name (`add`, `edit`, `view`, `search`, `new`, `found`, and the feminine forms) stay on the `wpb` domain, together with repeater buttons and the media modal. `lang/wpb-{locale}.mo` ships English and Brazilian Portuguese.
+
+Choice labels, block enum and radio text, admin page titles, and block keywords are not translated for you. Pass `__('Hardcover', 'my-theme')` at the call site after the project domain is loaded. `Builder::translate($text)` does the same lookup and returns `$text` when no domain was set or `init` has not started. `textDomain()` returns the domain, or `null`.
+
+Constructors in this library are safe to call from a bootstrap file. Blocks, post types, taxonomies, menus, and meta boxes are created on `init`. A call made while `init` is running still creates them inside that hook. A call made after `init` has finished waits for the next request. `Builder::onInit($callback, $priority)` schedules the same way. `INIT_POST_TYPE` is `-1`, used for edits to an existing post type. `INIT_REGISTER` is `10`, the default.
 
 `Builder::THEME` is `theme` and `Builder::PLUGIN` is `plugin`. `isTheme()` and `isPlugin()` read the environment stored by the constructor. `url()` turns an absolute path inside this install into a public URL, or returns an empty string when the path is outside it. `Builder::PATH` points at the packaged directories: `FORM` (`views/form/`), `LANG` (`lang/`), `PAGE` (`views/`), and `BLOCK` (`views/blocks/`). `PATH['BLOCK']` is the library repeater view. It is not the public block PHP directory.
 
-`blockAssets()` sets the theme directory for block CSS and JavaScript. The default is `assets/public/blocks`. `blockTemplates()` sets the theme directory for public block PHP. The default is `template-parts/blocks`. Call either method with no argument to read the directory in effect. The path is relative to the child theme, then the parent. An empty path, or a path that contains `..`, is ignored and reported in the admin.
+`blockAssets()` sets the theme directory for block CSS and JavaScript. The default is `assets/public/blocks`. `blockTemplates()` sets the theme directory for the convention block template and for core block overrides. The default is `template-parts/blocks`. Call either method with no argument to read the directory in effect. The path is relative to the child theme, then the parent, without a leading slash. An empty path, a drive letter, or a path that contains `..` is ignored and reported in the admin. `template()` on one block is a full slug and is not prefixed by `blockTemplates()`.
 
 ```php
 Builder::isTheme();
@@ -209,7 +221,7 @@ Notices::error('Field name is already in use.');
 | `labels($labels, $val = null, $ucfirst = true)` | One label, or a map of labels |
 | `icon($icon)` | Dashicon or image URL for the menu |
 | `position($position)` | Menu position |
-| `supports($supports, $val = null)` | Feature list, or one feature and its value |
+| `supports($feature, $val)` | One feature and its value. A map needs a truthy second argument: `supports(['excerpt' => true], true)` |
 | `taxonomies($taxonomies)` | Taxonomy slugs attached to the type |
 | `rewrite($rewrite, $val = null)` | Rewrite slug or rewrite array |
 | `args($config, $val = null)` | Any `register_post_type()` argument |
@@ -257,7 +269,9 @@ $books->setPostType('book')
 $books->register();
 ```
 
-Default `supports` values are `title` and `editor`. Use `args()` for any argument accepted by [`register_post_type()`](https://developer.wordpress.org/reference/functions/register_post_type/).
+Default `supports` values are `title` and `editor`. Before `args()` overrides them, a new type is public, shown in the REST API, at menu position `5`, with capability type `post`, without a hierarchy or an archive. The description is the option `_{post_type}_description`. `query_var` is the sanitized plural label. `rewrite(true)` fills `slug`, `with_front`, `pages`, and `feeds`. A map accepts `slug`, `with_front`, `feeds`, `pages`, and `ep_mask`. `rewrite('slug', 'books')` also turns `with_front` on.
+
+`labels('menu_name', 'Library')` sets one label. `labels(['menu_name' => 'Library'])` sets several. The third argument, `$ucfirst`, defaults to true. Use `args()` for any argument accepted by [`register_post_type()`](https://developer.wordpress.org/reference/functions/register_post_type/). `register('book', 'book', 'books')` sets the key and the labels, then queues registration. It returns `false` when the key or either label is missing.
 
 ### Fields on the post type
 
@@ -302,8 +316,11 @@ use WPB\PostTypes\EditPostType;
 $posts = new EditPostType();
 $posts->setPostType('page');
 $posts->args('show_in_rest', true);
+$posts->addTextField('kicker', 'Kicker');
 $posts->edit();
 ```
+
+`setPostType()` copies the arguments already stored on that type. Fields and `metaBox()` are registered when `edit()` runs. `edit('page', ['has_archive' => true])` sets the type and the arguments together.
 
 ### `RemovePostType`
 
@@ -316,6 +333,8 @@ use WPB\PostTypes\RemovePostType;
 
 new RemovePostType('attachment');
 ```
+
+`remove('attachment')` does the same on an existing instance. The type stays registered. Public queries, the admin menu, search, nav menus, and the admin bar are turned off.
 
 ## Taxonomies
 
@@ -348,6 +367,8 @@ $genre->args([
 ]);
 $genre->register();
 ```
+
+`setLabels()` returns void, so it is a separate statement. `labels($key, $value)` sets one label. A map still needs the second argument: `labels(['name' => 'Genres'], '')`. `capabilities()` accepts one key or a map of `manage_terms`, `edit_terms`, `delete_terms`, and `assign_terms`. `rewrite(true)` builds the slug from the singular label. A map accepts `slug`, `with_front`, `hierarchical`, and `ep_mask`. `postTypes()` appends, whether you pass one slug or a list. `register($taxonomy, $postType, $singular, $plural)` sets those values and queues registration. It returns `false` when any of them is missing.
 
 ### Term fields
 
@@ -476,14 +497,29 @@ $theme->section('contact', 'Contact')
 $theme->register();
 ```
 
-A checkbox stores a boolean. A color stores a hex value. Select and radio only keep a value that belongs to their choices. `addHtmlField()` stores the HTML allowed in post content. Print that value with `wp_kses_post()`. The same method works inside a Customizer repeater.
+A checkbox stores a boolean. A color stores a hex value. Select and radio only keep a value that belongs to their choices. `addHtmlField()` stores the HTML allowed in post content. Print that value with `wp_kses_post()`.
+
+Section fields take a default after the description. They do not take `$class`, `$attrs`, or `multiple`. `addTextField`, `addTextareaField`, `addHtmlField`, and `addColorField` default to `''`. `addNumberField` defaults to `0`. `addCheckboxField` defaults to `false`. `addSelectField` and `addRadioField` are `($name, $label, $options, $description = '', $default = '')`. `addImageField` and `addFileField` default to attachment ID `0`.
+
+`repeater()` on a section stores one list. `end()` returns the section. Subfields use the same methods and can be chained. `addRichTextField()` is rejected inside a repeater and reported with `Notices`. `preview($selector, $callback)` on the root repeater refreshes that element. The callback must render the element the selector matches. Nested repeaters ignore `preview()`.
+
+```php
+$theme->section('contact', 'Contact')
+    ->repeater('hours', 'Hours')
+        ->min(1)
+        ->addTextField('day', 'Day')
+        ->addTextField('time', 'Time')
+        ->end();
+```
 
 Group several sections under one item with a panel. A section without a panel stays at the root:
 
 ```php
-$theme->panel('site', 'Site')->description('General options.');
-$theme->section('contact', 'Contact')->panel('site');
+$theme->panel('site', 'Site')->description('General options.')->priority(20);
+$theme->section('contact', 'Contact')->panel('site')->priority(10);
 ```
+
+`priority()` sets the panel or section order. `register()` returns `false` when nothing was declared.
 
 An empty id, an empty label, a duplicated setting, or a choice default outside its options is ignored and reported with `Notices`.
 
@@ -524,9 +560,13 @@ $seo->addTextareaField('meta_description', 'Meta description');
 $seo->register();
 ```
 
+`register()` returns `false` unless the box id, the title, and at least one screen are set. Call `metaBoxId()` yourself. `screen()` adds a screen on each call. The default context is `normal` and the default priority is `default`. `args($map)` merges arguments passed to the box. `context()` accepts `normal`, `side`, or `advanced`. `priority()` accepts `high`, `core`, `default`, or `low`.
+
 ## Admin pages
 
 `AdminPage` adds a top-level menu or a submenu. With no render callback it prints a Settings API page and registers each field with `register_setting()`. `parent()`, `title()`, `slug()`, `icon()`, and `position()` are the short names. `parentSlug()`, `pageTitle()`, `menuTitle()`, `capability()`, `menuSlug()`, and `iconUrl()` set the same WordPress arguments directly. `callback()` replaces the settings form.
+
+`title()` sets the page title, the menu title, and the slug from one string. Use `pageTitle()`, `menuTitle()`, and `slug()` when they should differ. `slug()` runs through `sanitize_title()`. The capability defaults to `manage_options`, the icon to `dashicons-laptop`, and the position to `2`. `parent()` appends `.php` when it is missing. The constructor accepts a parent slug as the third argument. `register($title, $callback, $parent)` sets any of those values. It returns `false` when the page title, menu title, or slug is missing. Page titles are not passed through the project text domain.
 
 ### Settings page with fields
 
@@ -580,13 +620,14 @@ Values are stored as options. Read them with `get_option('company_name')`.
 | `addTextareaField($name, $label, $description = '', $class = '', $attrs = [])` | Textarea |
 | `addHtmlField($name, $label, $description = '', $class = '', $attrs = [])` | HTML textarea |
 | `addNumberField($name, $label, $description = '', $class = '', $attrs = [])` | Number |
+| `addColorField($name, $label, $description = '', $class = '', $attrs = [])` | Hex color |
 | `addSelectField($name, $label, $options, $multiple = false, ...)` | Select |
 | `addRadioField($name, $label, $options, ...)` | Radio |
 | `addCheckboxField($name, $label, $options = [], $multiple = true, ...)` | Checkbox |
 | `addImageField($name, $label, $description = '', $class = '', $attrs = [], $multiple = false)` | Media library image |
 | `addFileField($name, $label, $description = '', $class = '', $attrs = [], $multiple = false)` | Media library file |
 | `addRichTextField($name, $label, $editorSettings = [], ...)` | `wp_editor()` |
-| `formField($type, $name, $label, $attributes, $options, $description)` | Any allowed scalar type |
+| `formField($type, $name, $label, $attributes, $options, $description)` | `hidden`, `text`, `textarea`, `html`, `rich-text`, `number`, `select`, `radio`, `checkbox`, `image`, `file`, or `color` |
 | `repeater($name, $label, $description = '')` | Repeater |
 
 Storage depends on the parent object:
@@ -596,7 +637,9 @@ Storage depends on the parent object:
 - menu: post meta on the menu item
 - admin page: options
 
-Submitted values are sanitized (`sanitize_text_field()`, `sanitize_textarea_field()`, `wp_kses_post()`, and related helpers). One image or file is stored as the attachment ID, and an empty value is an empty string. `multiple: true` stores a list of attachment IDs. An empty list is saved when every item is removed. An image field discards a value that is not an image. A file field discards a value that is not an attachment. Duplicate IDs are stored once, in the order they were chosen.
+`formField()` reports an unknown type with `Notices`. Passing `repeater` throws `InvalidArgumentException`. A `multiple` key in the attributes array turns a multi-value field on and is not printed as HTML. Each `define*()` method, such as `defineTextField()`, builds the field array and does not register it. These helpers return void, so they are separate statements.
+
+Submitted values are sanitized (`sanitize_text_field()`, `sanitize_textarea_field()`, `wp_kses_post()`, and related helpers). One image or file is stored as the attachment ID, and an empty value is an empty string. `multiple: true` stores a list of attachment IDs. An empty list is saved when every item is removed. An image field discards a value that is not an image. A file field discards a value that is not an attachment. Duplicate IDs are stored once, in the order they were chosen. A color stores a hex value.
 
 `addImageField()` opens the WordPress media modal (`wp.media`), limited to images. `addFileField()` opens the same modal for any file. With `multiple: true`, the modal accepts several items and each later choice is added to the list. Both methods work on a post type, a meta box, a taxonomy, a menu item, an admin page, and inside a repeater.
 
@@ -632,7 +675,7 @@ get_post_meta($post_id, 'authors', true);
 
 A taxonomy reads that list with `get_term_meta()`. An admin page reads it with `get_option()`.
 
-Nested repeaters use the same call. Inside a repeater, the scalar types are text, textarea, html, number, select, radio, checkbox, image, and file. `addHtmlField()` keeps the tags allowed in post content. Rich text stays on the parent form, because `wp_editor()` cannot be cloned into a new row.
+Nested repeaters use the same call. Inside a repeater, the scalar types are text, textarea, html, number, select, radio, checkbox, color, image, and file. `addHtmlField()` keeps the tags allowed in post content. Rich text stays on the parent form, because `wp_editor()` cannot be cloned into a new row. `Repeater::addRichTextField()` throws `InvalidArgumentException`. `child($name)` returns a nested repeater.
 
 `min()` shows empty rows until the form reaches that count. Saving fewer rows is allowed; the next edit screen fills the gap. `max()` disables Add and discards extra submitted rows. `max(0)` has no ceiling.
 
@@ -716,6 +759,16 @@ Constructor shortcut when name, title, and render callback are already known:
 new Block('my-theme/cta', 'Call to Action', $renderCallback);
 ```
 
+The block name is lowercase `namespace/slug`. Each part starts with a letter. An invalid name is ignored and reported in the admin. The default category is `widgets`. Core categories are `text`, `media`, `design`, `widgets`, `theme`, and `embed`. `icon()` accepts a Dashicon slug or SVG markup. A `dashicons-` prefix is removed. `keywords()` accepts one string or a list, and later calls append.
+
+The same attribute helpers exist on the block and on a repeater item: `addNumberAttribute`, `addTextareaAttribute`, `addHtmlAttribute`, `addColorAttribute`, `addRadioAttribute`, `addImageAttribute`, and `addFileAttribute`. `attribute($name, $schema)` registers a custom attribute of type `string`, `integer`, `number`, or `boolean`. A `string` schema with `enum` becomes a select. `metaKey()` returns the post meta key, the block name with `/` replaced by `_`.
+
+`postTypes('book')` or `postTypes(['book', 'page'])` limits the inserter. Later calls add to the list. A missing slug is ignored and reported. When every slug is missing, the block stays available everywhere. The block remains registered, content that already contains it still renders, and editors without a post do not show it.
+
+`args($key, $value)` or `args([...])` merges extra `register_block_type()` arguments, including `parent`, `ancestor`, `allowed_blocks`, `styles`, `variations`, `uses_context`, `provides_context`, and `block_hooks`. Values passed here override the same key set by the helpers. `attributes` and `supports` are merged, and `autoRegister` stays on. `register($name, $title, $render)` sets those three and returns `false` when the name or the title is missing, or when WordPress is older than 7.0.
+
+`innerBlocks()` enables one nested area on the canvas. A second call is ignored and reported. Inner blocks are stored in `post_content`. Field values stay in post meta or the block comment. The render callback and the theme template receive the inner HTML as `$content`.
+
 Alignment, anchor, aria label, additional CSS class, color, typography, spacing, dimensions, border, shadow, background, position, and duotone are on by default. `supports()` replaces that set. Keys you omit are off. `autoRegister` stays on.
 
 The theme has to allow the same tools. `settings.appearanceTools` in `theme.json` turns on spacing, border, dimensions, link color, and line height. This theme does that. `position.fixed` and `typography.writingMode` are set beside it, because `appearanceTools` leaves them off.
@@ -764,11 +817,11 @@ $cta->name('my-theme/cta')
 
 That block then loads `assets/dist/blocks/my-theme-cta.css` and `assets/dist/blocks/my-theme-cta.js`.
 
-`stylesheet()` is separate. It registers a URL you pass and still loads that stylesheet on the front end and in the editor.
+`stylesheet()` is separate. It registers a URL you pass and still loads that stylesheet on the front end and in the editor. Another call adds another stylesheet. An empty URL is ignored and reported. An empty handle is generated from the block name.
 
 ### Public HTML
 
-`render()` runs when it was set. The callback receives normalized fields, and an image is the attachment ID. Its return value is the block HTML.
+`render()` runs when it was set. The callback is `function (array $attributes, string $content, WP_Block $block): string`. `$attributes` are the normalized fields, and an image is the attachment ID. `$content` is the inner HTML from `innerBlocks()`, or an empty string when that area was not enabled. The return value is the block HTML.
 
 Otherwise the theme template is the block HTML:
 
@@ -868,7 +921,7 @@ Blocks registered through `WPB\Blocks\Block` are not passed through this replace
 
 ### Block limits
 
-Content-mode inspector controls are generated for `string`, `integer`, `number`, `boolean`, and `string` plus `enum`. Meta-mode fields and repeater fields, including textarea and HTML, are drawn by the shared editor script. `addHtmlAttribute()` keeps the tags allowed in post content. There are no inner blocks and no static `save`.
+Content-mode inspector controls are generated for `string`, `integer`, `number`, `boolean`, and `string` plus `enum`. Meta-mode fields and repeater fields, including textarea and HTML, are drawn by the shared editor script. `addHtmlAttribute()` keeps the tags allowed in post content. There is no static `save`. One block has at most one `innerBlocks()` area.
 
 Attribute names reserved by block supports are rejected: `style`, `className`, `align`, `anchor`, `textColor`, `backgroundColor`, `fontSize`, `fontFamily`.
 
@@ -952,7 +1005,7 @@ The constructor and `enableCache()` treat a lifetime below 1 as 3600 seconds. `t
 
 `OPTION_ENABLED` is `wpb_page_cache_enabled`. `OPTION_PAGES_PREFIX` is `wpb_page_cache_pages_`. `pagesOption($postType)` appends the sanitized post type to that prefix. `META_DISABLED` is the post meta key `wpb_page_cache_disabled`. `MENU_SLUG` is `wpb-page-cache`.
 
-`entries()` lists the cached URLs. `fresh($url)` reports whether that file is still inside the lifetime. `flush()` deletes every stored file. `forgetUrl($url)` deletes one URL.
+`entries()` lists the cached URLs. `fresh($url)` reports whether that file is still inside the lifetime. `enabled()` reports whether the cache option is on. `flush()` deletes every stored file. `forgetUrl($url)` deletes one URL. `forgetArchive($postType)` deletes that archive and its `/page/N/` URLs. `forgetListing($url)` deletes a listing URL. `forgetLinked($postType)` deletes the pages chosen for that post type.
 
 ### `CacheScreen`
 
@@ -1045,7 +1098,7 @@ define('WPB_TRUSTED_PROXIES', 'private_ranges');
     ->login();
 ```
 
-Only `X-Forwarded-For` is read, and only when `REMOTE_ADDR` is in the trusted list. The client is the rightmost address in that chain that is not itself a trusted proxy. A forged value to the left of the proxy's entry does not become the client. `private_ranges` also treats a visitor on a private address as a proxy, so list the proxy address itself when visitors share that network.
+Only `X-Forwarded-For` is read, and only when `REMOTE_ADDR` is in the trusted list. The client is the rightmost address in that chain that is not itself a trusted proxy. A forged value to the left of the proxy's entry does not become the client. `private_ranges` also treats a visitor on a private address as a proxy, so list the proxy address itself when visitors share that network. `clientIp()` returns the address that limit uses.
 
 Counters live in WordPress transients for one fixed window. The window starts at the first hit and later hits do not extend it. A transient write is not atomic.
 
